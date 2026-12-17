@@ -92,7 +92,7 @@
         const cap = Number(data.user.guest_limit ?? 5);
         showNotice(`当前正处于游客体验模式（剩余 ${rem} / ${cap} 次），可登录受邀账号或点击下方继续体验。`);
         const guestText = document.getElementById('guest-login-text');
-        if (guestText) guestText.textContent = `继续游客体验（剩余 ${rem} / ${cap} 次）`;
+        if (guestText) guestText.textContent = '继续游客体验';
       }
     } catch (_) {}
   }
@@ -127,13 +127,13 @@
         } catch (_) {}
         window.addEventListener('pagehide', () => {
           btn.disabled = false;
-          if (text) text.textContent = prev || '游客登录（免费体验 5 次）';
+          if (text) text.textContent = prev || '游客登录';
         }, { once: true });
         window.location.replace(safeNextPath());
       } catch (err) {
         showError(err.message || '游客登录失败，请稍后重试。');
         btn.disabled = false;
-        if (text) text.textContent = prev || '游客登录（免费体验 5 次）';
+        if (text) text.textContent = prev || '游客登录';
       }
     });
   }
@@ -178,8 +178,8 @@
           }
         } catch (_) {}
         window.addEventListener('pagehide', () => {
-          btn.disabled = false;
-          if (text) text.textContent = prev || '游客登录（免费体验 5 次）';
+          submitBtn.disabled = false;
+          if (submitText) submitText.textContent = '登录';
         }, { once: true });
         window.location.replace(safeNextPath());
       } catch (err) {
@@ -204,7 +204,7 @@
     const submitBtn = document.getElementById('login-submit');
     const submitText = document.getElementById('login-submit-text');
     if (guestBtn) guestBtn.disabled = false;
-    if (guestText) guestText.textContent = '游客登录（免费体验 5 次）';
+    if (guestText) guestText.textContent = '游客登录';
     if (submitBtn) submitBtn.disabled = false;
     if (submitText) submitText.textContent = '登录';
     checkExistingSession();
