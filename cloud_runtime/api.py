@@ -22,7 +22,7 @@ from . import competition
 def _require_admin_or_operator(headers,env,accounts):
     user=accounts.authenticate(headers)
     if user:
-        if user.get('role')!='admin':raise CloudError('admin_required','需要管理员权限。',403)
+        if user.get('guest') or user.get('role')!='admin':raise CloudError('admin_required','需要管理员权限。',403)
         return user
     hdr={k.lower():v for k,v in (headers or {}).items()}.get('authorization','')
     if hdr.startswith('Bearer '):
@@ -65,7 +65,16 @@ def route(method,path,headers,body,env=None,store=None,model=None):
     if method=='GET' and path=='/api/auth/me':
         user=accounts.authenticate(headers) if (store.configured or hasattr(store,'_auth_kv')) else None
         return {'authenticated':bool(user),'invitation_only':True,'registration_enabled':False,
-                'auth_required':True,'legacy_access_code_supported':True,'user':user}
+                'guest_login_enabled':True,'auth_required':True,'legacy_access_code_supported':True,'user':user}
+    if method=='POST' and path=='/api/auth/guest':
+        if not configured:raise CloudError('model_not_configured','模型或持久化存储尚未配置')
+        existing=accounts.authenticate(headers)
+        if existing and existing.get('guest'):
+            tok=session_token_from_headers(headers)
+            return {'authenticated':True,'guest':True,'invitation_only':True,'user':existing,'session_token':tok,'_set_cookie':tok}
+        ua={k.lower():v for k,v in (headers or {}).items()}.get('user-agent','')
+        token,guest_user=accounts.create_guest_session(user_agent=ua)
+        return {'authenticated':True,'guest':True,'invitation_only':True,'user':guest_user,'session_token':token,'_set_cookie':token}
     if method=='POST' and path=='/api/auth/register':
         raise CloudError('invitation_only','当前仅向受邀账号开放登录，不支持公开自助注册。请联系管理员开通账号。',403)
     if method=='POST' and path=='/api/auth/login':
@@ -80,10 +89,12 @@ def route(method,path,headers,body,env=None,store=None,model=None):
         return {'authenticated':False,'logged_out':True,'_clear_cookie':True}
     if method=='POST' and path=='/api/auth/profile':
         current=accounts.require_user(headers)
+        if current.get('guest'):raise CloudError('guest_scope_denied','游客体验模式不支持修改个人资料。',403)
         updated=accounts.update_profile(current['id'],display_name=(body or {}).get('display_name'),email=(body or {}).get('email'),avatar=(body or {}).get('avatar'))
         return {'authenticated':True,'user':updated}
     if method=='POST' and path=='/api/auth/password':
         current=accounts.require_user(headers)
+        if current.get('guest'):raise CloudError('guest_scope_denied','游客体验模式不支持修改密码。',403)
         ua={k.lower():v for k,v in (headers or {}).items()}.get('user-agent','')
         token,updated=accounts.change_password(current['id'],(body or {}).get('current_password') or '',(body or {}).get('new_password') or '',keep_user_agent=ua)
         return {'authenticated':True,'user':updated,'password_updated':True,'session_token':token,'_set_cookie':token}
@@ -134,7 +145,12 @@ def route(method,path,headers,body,env=None,store=None,model=None):
         expected=env.get('EV_CLOUD_ACCESS_CODE','')
         if len(expected)<24:raise CloudError('access_not_configured','尚未配置服务端访问码')
         code=expected
-        owner=hashlib.sha256(('ev-acct:'+session_user['id']).encode()).hexdigest()[:32]
+        if session_user.get('guest'):
+            if not competition.review_route(method,path):
+                raise CloudError('guest_scope_denied','游客体验仅开放审阅工作流与历史查看。',403)
+            owner=hashlib.sha256(('ev-webguest:'+session_user['id']).encode()).hexdigest()[:32]
+        else:
+            owner=hashlib.sha256(('ev-acct:'+session_user['id']).encode()).hexdigest()[:32]
         store.unlimited=True
     else:
         code={k.lower():v for k,v in (headers or {}).items()}.get('authorization','')
@@ -143,7 +159,8 @@ def route(method,path,headers,body,env=None,store=None,model=None):
         store.unlimited=True
     app=Orchestrator(store,env,model,code,owner)
     if path=='/api/consent' or path.startswith('/api/assist'):
-        handled=assist_routes(method,path,query,body,app,store,owner,configured)
+        handled=assist_routes(method,path,query,body,app,store,owner,configured,
+                              consume_guest=(lambda:accounts.consume_guest_use(session_user['id'])) if (session_user and session_user.get('guest')) else None)
         if handled is not None:return handled
     if method=='GET' and path=='/api/budget':
         spent=store.command(['GET',store.key('spent')])
@@ -276,7 +293,7 @@ def read_consent(store,owner):
         return {'research':None,'version':None,'updated':None}
 
 
-def assist_routes(method,path,query,body,app,store,owner,configured):
+def assist_routes(method,path,query,body,app,store,owner,configured,consume_guest=None):
     """Trisight endpoints. Returns None for paths handled by the generic family routes."""
     from . import assist
     if path=='/api/consent':
@@ -290,7 +307,19 @@ def assist_routes(method,path,query,body,app,store,owner,configured):
         if not configured:raise CloudError('model_not_configured','模型或持久化存储尚未配置')
         spec=assist.validate_input(body)
         key=body.get('request_key')
-        job=app.create('assist',spec,key)
+        existing=None
+        if key:
+            if not isinstance(key,str) or not 1<=len(key)<=100:raise CloudError('invalid_request_key','请求标识无效',400)
+            ident=hashlib.sha256((owner+':assist:'+key).encode()).hexdigest()[:24]
+            try:existing=app.get(ident)
+            except CloudError as exc:
+                if exc.code!='record_not_found':raise
+        if existing is not None:
+            if existing['input']!=spec or existing['kind']!='assist':raise CloudError('request_conflict','相同标识已有不同输入',409)
+            job=existing
+        else:
+            if consume_guest is not None:consume_guest()
+            job=app.create('assist',spec,key)
         if 'work' not in job:
             job.update(work=assist.initial_work(),progress={'phase':'review','model_calls':0,'search_calls':0,'pending_searches':0})
             store.put(owner,job['id'],job)

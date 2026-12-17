@@ -84,9 +84,54 @@
         try {
           sessionStorage.setItem(USER_CACHE_KEY, JSON.stringify(data.user));
         } catch (_) {}
-        window.location.replace(safeNextPath());
+        if (!data.user.guest) {
+          window.location.replace(safeNextPath());
+          return;
+        }
+        const rem = Number(data.user.guest_remaining ?? 0);
+        const cap = Number(data.user.guest_limit ?? 5);
+        showNotice(`当前正处于游客体验模式（剩余 ${rem} / ${cap} 次），可登录受邀账号或点击下方继续体验。`);
+        const guestText = document.getElementById('guest-login-text');
+        if (guestText) guestText.textContent = `继续游客体验（剩余 ${rem} / ${cap} 次）`;
       }
     } catch (_) {}
+  }
+
+  function bindGuestLogin() {
+    const btn = document.getElementById('guest-login');
+    const text = document.getElementById('guest-login-text');
+    if (!btn) return;
+    btn.addEventListener('click', async () => {
+      showError('');
+      btn.disabled = true;
+      const prev = text ? text.textContent : '';
+      if (text) text.textContent = '正在进入游客模式…';
+      try {
+        const res = await fetch('/api/auth/guest', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: authHeaders(),
+          body: '{}',
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.authenticated) {
+          throw new Error(data.error || '暂时无法进入游客体验，请稍后重试。');
+        }
+        try {
+          if (data.session_token) {
+            sessionStorage.setItem(SESSION_TOKEN_KEY, data.session_token);
+          }
+          if (data.user) {
+            sessionStorage.setItem(USER_CACHE_KEY, JSON.stringify(data.user));
+          }
+        } catch (_) {}
+        window.location.replace(safeNextPath());
+      } catch (err) {
+        showError(err.message || '游客登录失败，请稍后重试。');
+        btn.disabled = false;
+        if (text) text.textContent = prev || '游客登录（免费体验 5 次）';
+      }
+    });
   }
 
   function bindLoginForm() {
@@ -141,6 +186,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     bindPasswordToggle();
     bindLoginForm();
+    bindGuestLogin();
     checkExistingSession();
   });
 })();

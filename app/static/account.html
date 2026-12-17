@@ -85,6 +85,7 @@
   (async () => {
     const user = await TS.guard('account');
     if (!user) return;
+    if (user.guest) { location.replace('/login.html?next=%2Fassist.html'); return; }
     const $ = (id) => document.getElementById(id);
     const esc = TS.esc;
     const ROLE = { admin: '管理员', member: '成员' };

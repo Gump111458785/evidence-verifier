@@ -51,6 +51,24 @@
     try { const d = await api('/api/auth/me'); return d.authenticated ? d.user : null; } catch (_) { return null; }
   }
 
+  async function guestLogin(next = '/assist.html', btn = null) {
+    const prev = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = '正在进入游客模式…'; }
+    try {
+      const data = await api('/api/auth/guest', { method: 'POST', body: {} });
+      if (!data || !data.authenticated) throw new Error((data && data.error) || '游客登录失败');
+      try {
+        if (data.session_token) sessionStorage.setItem(TOKEN_KEY, data.session_token);
+        if (data.user) sessionStorage.setItem('ev_user_cache', JSON.stringify(data.user));
+      } catch (_) {}
+      location.assign(next || '/assist.html');
+      return data.user;
+    } catch (err) {
+      if (btn) { btn.disabled = false; btn.textContent = prev || '游客登录'; }
+      throw err;
+    }
+  }
+
   function toLogin() {
     const next = encodeURIComponent(location.pathname + location.search);
     location.replace('/login.html?reason=auth_required&next=' + next);
@@ -124,18 +142,32 @@
       '<nav class="ts-nav" aria-label="主导航">' + links.map(([k, href, label]) =>
         '<a href="' + href + '"' + (k === active ? ' aria-current="page"' : '') + '>' + label + '</a>').join('') + '</nav>' +
       '<div class="ts-user">' + (user
-        ? '<div class="ts-user-menu" id="ts-user-menu">' +
-            '<button class="ts-user-trigger" id="ts-user-trigger" type="button" aria-expanded="false" aria-haspopup="menu">' +
-              avatarHtml(user, 26) +
-              '<span class="ts-user-name">' + esc(user.display_name || user.username) + '</span>' +
-              '<svg class="ts-caret" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2.2 4.2 6 8l3.8-3.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
-            '</button>' +
-            '<div class="ts-dropdown" id="ts-dropdown" role="menu" hidden>' +
-              '<div class="ts-dropdown-head"><strong>' + esc(user.display_name || user.username) + '</strong><span>@' + esc(user.username) + (user.role === 'admin' ? ' · 管理员' : '') + '</span></div>' +
-              '<a class="ts-dropdown-item' + (active === 'account' ? ' active' : '') + '" href="/account.html" role="menuitem">个人中心</a>' +
-              '<button class="ts-dropdown-item danger" id="ts-logout" type="button" role="menuitem">退出登录</button>' +
-            '</div>' +
-          '</div>'
+        ? (user.guest
+          ? '<div class="ts-user-menu" id="ts-user-menu">' +
+              '<button class="ts-user-trigger" id="ts-user-trigger" type="button" aria-expanded="false" aria-haspopup="menu">' +
+                avatarHtml(user, 26) +
+                '<span class="ts-user-name">' + esc(user.display_name || '游客体验') + '</span>' +
+                '<span class="ts-guest-left" id="ts-guest-left">剩 ' + Number(user.guest_remaining ?? 0) + '/' + Number(user.guest_limit ?? 5) + ' 次</span>' +
+                '<svg class="ts-caret" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2.2 4.2 6 8l3.8-3.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+              '</button>' +
+              '<div class="ts-dropdown" id="ts-dropdown" role="menu" hidden>' +
+                '<div class="ts-dropdown-head"><strong>游客体验</strong><span id="ts-guest-menu-left">剩余 ' + Number(user.guest_remaining ?? 0) + ' / ' + Number(user.guest_limit ?? 5) + ' 次审阅服务</span></div>' +
+                '<a class="ts-dropdown-item" href="/login.html?next=%2Fassist.html" role="menuitem">登录受邀账号</a>' +
+                '<button class="ts-dropdown-item danger" id="ts-logout" type="button" role="menuitem">退出游客模式</button>' +
+              '</div>' +
+            '</div>'
+          : '<div class="ts-user-menu" id="ts-user-menu">' +
+              '<button class="ts-user-trigger" id="ts-user-trigger" type="button" aria-expanded="false" aria-haspopup="menu">' +
+                avatarHtml(user, 26) +
+                '<span class="ts-user-name">' + esc(user.display_name || user.username) + '</span>' +
+                '<svg class="ts-caret" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2.2 4.2 6 8l3.8-3.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+              '</button>' +
+              '<div class="ts-dropdown" id="ts-dropdown" role="menu" hidden>' +
+                '<div class="ts-dropdown-head"><strong>' + esc(user.display_name || user.username) + '</strong><span>@' + esc(user.username) + (user.role === 'admin' ? ' · 管理员' : '') + '</span></div>' +
+                '<a class="ts-dropdown-item' + (active === 'account' ? ' active' : '') + '" href="/account.html" role="menuitem">个人中心</a>' +
+                '<button class="ts-dropdown-item danger" id="ts-logout" type="button" role="menuitem">退出登录</button>' +
+              '</div>' +
+            '</div>')
         : '<a href="' + REPO + '" rel="noopener">GitHub</a><a class="ts-btn small" href="/login.html?next=%2Fassist.html">登录</a>') +
       '</div></div>';
     const out = document.getElementById('ts-logout');
@@ -301,5 +333,5 @@
 
   const time = (ts) => { try { return new Date(ts * 1000).toLocaleString('zh-CN', { hour12: false }); } catch (_) { return ''; } };
 
-  window.TS = { api, me, guard, bar, render, esc, time, logout, REPO, alertIn, avatarHtml, PRESET_AVATARS, danmaku };
+  window.TS = { api, me, guestLogin, guard, bar, render, esc, time, logout, REPO, alertIn, avatarHtml, PRESET_AVATARS, danmaku };
 })();

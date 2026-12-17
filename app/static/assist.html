@@ -10,7 +10,8 @@
 <body>
   <div class="ts-bar-wrap"><header id="ts-bar"></header></div>
   <main class="ts-page">
-    <h1 style="margin-bottom:22px">审阅</h1>
+    <h1 style="margin-bottom:14px">审阅</h1>
+    <div id="guest-quota-note" class="ts-note" style="margin-bottom:18px" hidden></div>
 
     <div class="ts-split">
       <form id="form" class="ts-sheet ts-stack" novalidate>
@@ -65,6 +66,24 @@
     if (!user) return;
     const $ = (id) => document.getElementById(id);
     const form = $('form'), result = $('result');
+
+    function syncGuestQuota(u) {
+      if (!u || !u.guest) return;
+      const rem = Number(u.guest_remaining ?? 0);
+      const cap = Number(u.guest_limit ?? 5);
+      const note = $('guest-quota-note');
+      if (note) {
+        note.hidden = false;
+        note.innerHTML = rem > 0
+          ? `当前为<strong>游客体验模式</strong>：还可使用 <strong>${rem} / ${cap}</strong> 次完整审阅服务（分步核验不重复扣次，历史记录保留在当前会话）。`
+          : `当前游客体验的 <strong>${cap}</strong> 次审阅服务已用完；你仍可查看已有历史记录或案例库，如需继续审阅请 <a href="/login.html?next=%2Fassist.html">登录受邀账号</a>。`;
+      }
+      const badge = document.getElementById('ts-guest-left');
+      if (badge) badge.textContent = `剩 ${rem}/${cap} 次`;
+      const menuLeft = document.getElementById('ts-guest-menu-left');
+      if (menuLeft) menuLeft.textContent = `剩余 ${rem} / ${cap} 次审阅服务`;
+    }
+    syncGuestQuota(user);
 
     function syncModeUI() {
       const manual = document.querySelector('input[name=how]:checked').value === 'manual';
@@ -139,7 +158,7 @@
     function show(job) {
       stopTimelineClock();
       const errText = String(job.error || job.state || '');
-      const nonRetryable = /402|余额不足|密钥/.test(errText);
+      const nonRetryable = /402|余额不足|密钥|guest_limit_reached|已用完/.test(errText);
       $('resume').hidden = nonRetryable || !(job.state === 'queued' || (job.state === 'failed' && job.advance_path));
       if (job.state === 'completed') {
         TS.render(result, { question: job.input.question, answer: job.input.answer, result: job.result, id: job.id, feedback: job.feedback });
@@ -213,9 +232,12 @@
         tlRunStart = Date.now();
         renderTimeline('review', new Set(), new Set(), Date.now());
         const job = await TS.api('/api/assist', { method: 'POST', body });
+        if (user.guest) TS.me().then(syncGuestQuota);
         await drive(job);
       } catch (e) {
         stopTimelineClock();
+        result.innerHTML = '<div class="ts-alert">' + TS.esc(e.message) + '</div>';
+        if (e.code === 'guest_limit_reached' && user.guest) TS.me().then(syncGuestQuota);
         TS.danmaku('启动失败：' + e.message, 'error', 3000);
         $('form-error').textContent = e.message; $('form-error').hidden = false;
       }

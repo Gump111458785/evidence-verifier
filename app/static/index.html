@@ -18,6 +18,7 @@
         <p>Trisight 读一遍大模型的回答，告诉你三件事：哪里说错了，漏了什么，你接下来多半会问什么。错误附原文证据，补充注明是否有来源，预测只给问题、不替你回答。</p>
         <div class="home-actions">
           <a class="ts-btn" href="/login.html?next=%2Fassist.html" id="home-start">开始审阅</a>
+          <button class="ts-btn quiet" type="button" id="home-guest">游客登录（体验 5 次）</button>
           <a class="ts-btn quiet" href="https://github.com/Gump111458785/evidence-verifier" rel="noopener">在 GitHub 查看源码</a>
         </div>
       </div>
@@ -67,7 +68,7 @@
         <div>
           <h3>网页版</h3>
           <p>在线粘贴问题、回答与可选上下文，运行纠错、补充与预测，查看批注原文、证据引文与修订建议。</p>
-          <a class="ts-btn quiet small" id="channel-web" href="/login.html?next=%2Fassist.html">登录后使用</a>
+          <a class="ts-btn quiet small" id="channel-web" href="/login.html?next=%2Fassist.html">登录 / 游客体验</a>
         </div>
         <div>
           <h3>浏览器插件</h3>
@@ -87,7 +88,7 @@
         <h2>参与</h2>
       </div>
       <div class="home-callout">
-        <p>代码以 MIT 协议开源，欢迎提交问题和改进。当前采用邀请制登录，如需试用账号请在 GitHub 提 Issue 联系。</p>
+        <p>代码以 MIT 协议开源，欢迎提交问题和改进。网页端支持游客免登录试用 5 次；如需长期受邀账号请在 GitHub 提 Issue 联系。</p>
         <a class="ts-btn quiet" href="https://github.com/Gump111458785/evidence-verifier/issues" rel="noopener">在 GitHub 提 Issue</a>
       </div>
     </section>
@@ -100,10 +101,22 @@
     (async () => {
       const user = await TS.me();
       TS.bar('home', user);
+      const guestBtn = document.getElementById('home-guest');
       if (user) {
-        document.getElementById('home-start').href = '/assist.html';
+        const startBtn = document.getElementById('home-start');
+        startBtn.href = '/assist.html';
+        if (user.guest) {
+          startBtn.textContent = '继续游客审阅（剩 ' + Number(user.guest_remaining ?? 0) + ' 次）';
+        }
+        if (guestBtn) guestBtn.hidden = true;
         const webBtn = document.getElementById('channel-web');
         if (webBtn) { webBtn.href = '/assist.html'; webBtn.textContent = '开始审阅'; }
+      } else if (guestBtn) {
+        guestBtn.addEventListener('click', () => {
+          TS.guestLogin('/assist.html', guestBtn).catch((err) => {
+            TS.danmaku(err.message || '游客登录失败', 'error', 3000);
+          });
+        });
       }
       const proof = document.getElementById('proof');
       const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -645,6 +645,13 @@ details.ts-more[open] summary { margin-bottom: 10px; }
 .login-card { width: min(420px, 100%); }
 .login-card h1 { font-size: 24px; margin: 18px 0 6px; }
 .login-card > p { color: var(--ink-2); margin: 0 0 22px; font-size: 14px; }
+.login-divider { display: flex; align-items: center; gap: 10px; color: var(--ink-3); font-size: 12.5px; margin: 2px 0; }
+.login-divider::before, .login-divider::after { content: ''; flex: 1; height: 1px; background: var(--rule); }
+.ts-guest-left {
+  display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px;
+  background: var(--supplement-wash); color: var(--supplement); font-size: 12px; font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
 .pw { position: relative; }
 .pw .ts-field { padding-right: 44px; }
 .pw button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: 0; padding: 6px; cursor: pointer; color: var(--ink-3); }

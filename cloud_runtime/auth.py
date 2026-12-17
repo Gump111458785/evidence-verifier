@@ -16,6 +16,8 @@ from .store import CloudError, Store
 
 SESSION_COOKIE = 'ev_session'
 SESSION_TTL_SECONDS = 60 * 60 * 24 * 30
+GUEST_SESSION_TTL_SECONDS = 60 * 60 * 24
+GUEST_MAX_USES = 5
 LOGIN_RATE_TTL_SECONDS = 60 * 15
 LOGIN_RATE_MAX_ATTEMPTS = 12
 PBKDF2_ITERATIONS = 600_000
@@ -433,6 +435,90 @@ class Accounts:
         token = self.create_session(user['id'], user_agent=user_agent)
         return token, public_user(user)
 
+    def guest_uses(self, guest_id):
+        if not re.fullmatch(r'gst_[a-f0-9]{20}', str(guest_id or '')):
+            return 0
+        raw = self._kv_get(self._key('guest_uses', guest_id))
+        try:
+            return max(0, int(raw or 0))
+        except (TypeError, ValueError):
+            return 0
+
+    def public_guest(self, guest_id, expires_at=0):
+        used = self.guest_uses(guest_id)
+        return {
+            'id': guest_id,
+            'username': 'guest',
+            'email': '',
+            'display_name': '游客体验',
+            'avatar': 'preset:cobalt',
+            'role': 'guest',
+            'guest': True,
+            'guest_limit': GUEST_MAX_USES,
+            'guest_used': used,
+            'guest_remaining': max(0, GUEST_MAX_USES - used),
+            'status': 'active',
+            'created_at': 0,
+            'updated_at': 0,
+            'last_login_at': 0,
+            'session_expires_at': int(expires_at or 0),
+            'report_owner': f'webguest:{guest_id}',
+        }
+
+    def create_guest_session(self, user_agent=''):
+        token = secrets.token_hex(32)
+        now = int(self.clock())
+        guest_id = f'gst_{uuid.uuid4().hex[:20]}'
+        expires_at = now + GUEST_SESSION_TTL_SECONDS
+        session = {
+            'id': f'ses_{uuid.uuid4().hex[:16]}',
+            'guest': True,
+            'guest_id': guest_id,
+            'created_at': now,
+            'expires_at': expires_at,
+            'user_agent': str(user_agent or '')[:180],
+        }
+        self._put_json(self._key('session', token), session, ttl=GUEST_SESSION_TTL_SECONDS)
+        return token, self.public_guest(guest_id, expires_at)
+
+    def consume_guest_use(self, guest_id, limit=GUEST_MAX_USES):
+        if not re.fullmatch(r'gst_[a-f0-9]{20}', str(guest_id or '')):
+            raise CloudError('guest_session_invalid', '游客会话无效，请重新进入游客体验。', 401)
+        key = self._key('guest_uses', guest_id)
+        if self._use_redis:
+            script = (
+                "local cur = tonumber(redis.call('GET', KEYS[1]) or '0') "
+                "local cap = tonumber(ARGV[1]) "
+                "if cur >= cap then return -1 end "
+                "local nxt = redis.call('INCR', KEYS[1]) "
+                "if nxt == 1 then redis.call('EXPIRE', KEYS[1], tonumber(ARGV[2])) end "
+                "return nxt"
+            )
+            res = self.store.command(['EVAL', script, '1', key, str(int(limit)), str(GUEST_SESSION_TTL_SECONDS)])
+            if type(res) is not int:
+                raise CloudError('auth_write_failed', '游客试用计数异常，已停止调用。', 503)
+            if res < 0:
+                raise CloudError(
+                    'guest_limit_reached',
+                    f'游客体验已用完 {int(limit)} 次审阅服务；如需继续使用请登录受邀账号。',
+                    403,
+                )
+            return res
+        kv, _ = self._mem()
+        now = self.clock()
+        entry = kv.get(key)
+        cur = 0 if (not entry or (entry[1] and now > entry[1])) else int(entry[0])
+        if cur >= limit:
+            raise CloudError(
+                'guest_limit_reached',
+                f'游客体验已用完 {int(limit)} 次审阅服务；如需继续使用请登录受邀账号。',
+                403,
+            )
+        nxt = cur + 1
+        exp = entry[1] if (entry and entry[1] and now <= entry[1]) else (now + GUEST_SESSION_TTL_SECONDS)
+        kv[key] = (str(nxt), exp)
+        return nxt
+
     def create_session(self, user_id, user_agent=''):
         token = secrets.token_hex(32)
         now = int(self.clock())
@@ -458,6 +544,12 @@ class Accounts:
         if int(session.get('expires_at') or 0) <= now:
             self.revoke_session(token)
             return None
+        if session.get('guest'):
+            guest_id = session.get('guest_id')
+            if not re.fullmatch(r'gst_[a-f0-9]{20}', str(guest_id or '')):
+                self.revoke_session(token)
+                return None
+            return self.public_guest(guest_id, session.get('expires_at'))
         user = self.get_user(session.get('user_id'))
         if not user or user.get('status') != 'active':
             self.revoke_session(token)
