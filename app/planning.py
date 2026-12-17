@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 import uuid
 
 from engine import digest
+from inference import json_chat_options
 from relations import validate_plan
 from evpilot import relation_kernel_v7 as kernel
 
@@ -201,6 +202,7 @@ class PlanService:
             if os.environ.get(prefix + '_KEY'):
                 headers['Authorization'] = 'Bearer ' + os.environ[prefix + '_KEY']
             payload = {k: config[k] for k in ('model', 'messages', 'temperature', 'seed', 'max_tokens')}
+            payload.update(json_chat_options(config['model']))
             payload['response_format'] = {'type': 'json_schema', 'json_schema':
                                           {'name': 'relation_proposal', 'strict': True, 'schema': schema()}}
             request = urllib.request.Request(os.environ[prefix + '_URL'].rstrip('/') + '/chat/completions',

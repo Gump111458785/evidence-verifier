@@ -1,6 +1,6 @@
 import argparse,json,os,copy
 from pathlib import Path
-from .common import read_jsonl,write_jsonl,file_hash
+from .common import read_jsonl,write_jsonl,file_hash,render_chat
 LABELS=['supported','unsupported','indeterminate']
 SUPPORT={'type':'object','properties':{'answer_label':{'type':'string','enum':LABELS},'claims':{'type':'array','items':{'type':'object','properties':{'claim':{'type':'string'},'label':{'type':'string','enum':LABELS},'support':{'type':'array','items':{'type':'string'}},'rationale':{'type':'string'}},'required':['claim','label','support','rationale'],'additionalProperties':False}},'rationale':{'type':'string'}},'required':['answer_label','claims','rationale'],'additionalProperties':False}
 SUFF={'type':'object','properties':{'sufficiency':{'type':'string','enum':['sufficient','insufficient','indeterminate']},'rationale':{'type':'string'}},'required':['sufficiency','rationale'],'additionalProperties':False}
@@ -53,7 +53,7 @@ def judge(traces_path,out,model):
             if task=='support' and r['status']!='answered':outputs[r['id']][task]={'status':'not_applicable','reason':'No final substantive answer'};continue
             payload={'question':r['question'],'evidence':[{'id':e['id'],'text':e['text']} for e in r['evidence']]}
             if task=='support':payload['answer']=r['answer']
-            prompt=tokenizer.apply_chat_template([{'role':'system','content':system},{'role':'user','content':json.dumps(payload,ensure_ascii=False)}],tokenize=False,add_generation_prompt=True)
+            prompt=render_chat(tokenizer, [{'role':'system','content':system},{'role':'user','content':json.dumps(payload,ensure_ascii=False)}],add_generation_prompt=True)
             if len(tokenizer.encode(prompt,add_special_tokens=False))>6200:outputs[r['id']][task]={'status':'context_limit'};continue
             active.append(r);prompts.append(prompt)
         if active:
@@ -86,4 +86,4 @@ def judge(traces_path,out,model):
         print(json.dumps({'task':task,'processed':len(active)},ensure_ascii=False),flush=True)
     write_jsonl(out/'predictions.jsonl',outputs.values())
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--traces',required=True);p.add_argument('--out',required=True);p.add_argument('--model',default='/path/to/models/Qwen2.5-7B-Instruct');a=p.parse_args();judge(a.traces,a.out,a.model)
+    p=argparse.ArgumentParser();p.add_argument('--traces',required=True);p.add_argument('--out',required=True);p.add_argument('--model',default='/path/to/models/Qwen3-8B');a=p.parse_args();judge(a.traces,a.out,a.model)

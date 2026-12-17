@@ -12,10 +12,12 @@ MV3 侧栏使用 sidecar.html/css/js，内容脚本在支持的对话页自动�
 
 ```bash
 export EV_MODEL_URL=http://127.0.0.1:8001/v1
-export EV_MODEL_NAME=your-existing-verifier-model
+export EV_MODEL_NAME=Qwen/Qwen3-4B
 export EV_MODEL_REVISION=your-pinned-revision
 python3 app/server.py --port 8790
 ```
+
+示例假设 vLLM 已加载本地 Qwen3 权重，且其服务名称与 `EV_MODEL_NAME` 一致。结构化请求为本地 Qwen3 关闭思考模式。Qwen3 的 Transformers 加载至少需要 4.51.0。 [Qwen3 模型卡](https://huggingface.co/Qwen/Qwen3-4B)
 
 ```json
 {

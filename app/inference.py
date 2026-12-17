@@ -5,6 +5,7 @@ from collections import deque
 import hashlib
 import json
 import os
+import re
 import threading
 import time
 from urllib.parse import urlsplit
@@ -12,6 +13,13 @@ from urllib.parse import urlsplit
 
 class InferenceBusy(RuntimeError):
     pass
+
+
+def json_chat_options(model):
+    """Keep structured responses in non-thinking mode on local Qwen3 vLLM."""
+    if os.environ.get('EV_EDITION') != 'pure_api' and re.fullmatch(r'(?:Qwen/)?Qwen3-(?:4|8|14)B', model, re.I):
+        return {'chat_template_kwargs': {'enable_thinking': False}}
+    return {}
 
 
 def configuration():

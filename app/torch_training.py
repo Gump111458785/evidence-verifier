@@ -45,8 +45,8 @@ def model_loss(model, batch, config):
     if config['loss_mode'] == 'standard':
         return model(**batch, use_cache=False).loss
     base = model.get_base_model()
-    if base.config.model_type not in ('qwen2', 'llama'):
-        raise ValueError('Chunked decoder path supports qwen2/llama only')
+    if base.config.model_type not in ('qwen2', 'qwen3', 'llama'):
+        raise ValueError('Chunked decoder path supports Qwen2, Qwen3 and Llama')
     output = base.model(input_ids=batch['input_ids'], attention_mask=batch['attention_mask'], use_cache=False)
     return chunked_ce(output.last_hidden_state, batch['labels'], base.lm_head.weight,
                       getattr(base.lm_head, 'bias', None), config['chunk_tokens'])

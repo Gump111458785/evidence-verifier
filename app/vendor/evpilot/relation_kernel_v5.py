@@ -1,7 +1,7 @@
 """Typed relation-only diagnostic kernel; not a full question judge."""
 import argparse,copy,json,re,os
 from pathlib import Path
-from .common import read_jsonl,write_jsonl,file_hash
+from .common import read_jsonl,write_jsonl,file_hash,render_chat
 from .judge_v3_1 import segments
 TYPES={'employed_at':('person','organization'),'educated_at':('person','organization'),'in_region':('place','region'),'in_province':('place','province'),'has_author':('work','person'),'designed_by':('work','person'),'houses':('place','organization'),'has_child':('person','person'),'opened_in_year':('organization','date'),'lasted_between':('event','date_range'),'has_no_teams':('place','boolean'),'founded_in_year':('organization','date')}
 def validate_relation(r):
@@ -44,7 +44,7 @@ def run(path,out,model):
  llm=LLM(model=model,dtype='bfloat16',max_model_len=8192,max_num_seqs=4,max_num_batched_tokens=4096,gpu_memory_utilization=.78,enforce_eager=True,seed=42,enable_prefix_caching=False);tok=llm.get_tokenizer();prompts=[];params=[];cats=[]
  for r in rows:
   data,cat=payload(r['relation'],r['evidence']);cats.append(cat)
-  prompt=tok.apply_chat_template([{'role':'system','content':SYSTEM},{'role':'user','content':json.dumps(data,ensure_ascii=False)}],tokenize=False,add_generation_prompt=True)
+  prompt=render_chat(tok, [{'role':'system','content':SYSTEM},{'role':'user','content':json.dumps(data,ensure_ascii=False)}],add_generation_prompt=True)
   if len(tok.encode(prompt,add_special_tokens=False))+450>8100:raise ValueError('context limit')
   prompts.append(prompt);params.append(SamplingParams(temperature=0,seed=42,max_tokens=450,structured_outputs=StructuredOutputsParams(json=schema(r['relation'],cat))))
  results=[]
@@ -55,4 +55,4 @@ def run(path,out,model):
   results.append(r)
  write_jsonl(out/'predictions.jsonl',results);print(json.dumps({'completed':len(results)}),flush=True)
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('--input',required=True);p.add_argument('--out',required=True);p.add_argument('--model',default='/path/to/models/Qwen2.5-7B-Instruct');a=p.parse_args();run(a.input,a.out,a.model)
+ p=argparse.ArgumentParser();p.add_argument('--input',required=True);p.add_argument('--out',required=True);p.add_argument('--model',default='/path/to/models/Qwen3-8B');a=p.parse_args();run(a.input,a.out,a.model)

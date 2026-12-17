@@ -1,7 +1,7 @@
 """v3.1: choose exact source spans; derive verdict from per-relation judgments."""
 import argparse,json,copy,os,re
 from pathlib import Path
-from .common import read_jsonl,write_jsonl,file_hash
+from .common import read_jsonl,write_jsonl,file_hash,render_chat
 from .judge_v3 import SUPPORT_SYSTEM,SUFF_SYSTEM,validate
 SCHEMA={'type':'object','properties':{'claims':{'type':'array','minItems':1,'items':{'type':'object','properties':{'claim':{'type':'string'},'label':{'type':'string','enum':['supported','unsupported','indeterminate']},'quote_ids':{'type':'array','items':{'type':'string'}},'rationale':{'type':'string'}},'required':['claim','label','quote_ids','rationale'],'additionalProperties':False}},'rationale':{'type':'string'}},'required':['claims','rationale'],'additionalProperties':False}
 
@@ -53,7 +53,7 @@ def judge(traces_path,out,model):
             if task=='support' and r['status']!='answered':outputs[r['id']][task]={'status':'not_applicable'};continue
             evidence,catalogue=segments(r['evidence']);payload={'question':r['question'],'evidence':evidence}
             if task=='support':payload['answer']=r['answer']
-            prompt=tokenizer.apply_chat_template([{'role':'system','content':system},{'role':'user','content':json.dumps(payload,ensure_ascii=False)}],tokenize=False,add_generation_prompt=True)
+            prompt=render_chat(tokenizer, [{'role':'system','content':system},{'role':'user','content':json.dumps(payload,ensure_ascii=False)}],add_generation_prompt=True)
             if len(tokenizer.encode(prompt,add_special_tokens=False))>6400:outputs[r['id']][task]={'status':'context_limit'};continue
             schema=copy.deepcopy(SCHEMA);citations=schema['properties']['claims']['items']['properties']['quote_ids']
             if catalogue:citations['items']['enum']=list(catalogue)
@@ -69,4 +69,4 @@ def judge(traces_path,out,model):
         print(json.dumps({'task':task,'processed':len(active)}),flush=True)
     write_jsonl(out/'predictions.jsonl',outputs.values())
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--traces',required=True);p.add_argument('--out',required=True);p.add_argument('--model',default='/path/to/models/Qwen2.5-7B-Instruct');a=p.parse_args();judge(a.traces,a.out,a.model)
+    p=argparse.ArgumentParser();p.add_argument('--traces',required=True);p.add_argument('--out',required=True);p.add_argument('--model',default='/path/to/models/Qwen3-8B');a=p.parse_args();judge(a.traces,a.out,a.model)

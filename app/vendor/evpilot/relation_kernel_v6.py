@@ -10,7 +10,7 @@ import re
 import time
 from pathlib import Path
 
-from .common import read_jsonl, write_jsonl, file_hash
+from .common import read_jsonl, write_jsonl, file_hash, render_chat
 from .judge_v3_1 import segments
 from .relation_kernel_v5 import TYPES
 
@@ -302,9 +302,9 @@ def run(data_dir, out_dir, model, tp=1):
         schemas = [schema_for(stage, c) for c in cats]
         for payload, schema in zip(payloads, schemas):
             system = {'direct': DIRECT_SYSTEM, 'extract': EXTRACT_SYSTEM, 'verify': VERIFY_SYSTEM}[stage]
-            prompt = tok.apply_chat_template([{'role': 'system', 'content': system},
+            prompt = render_chat(tok, [{'role': 'system', 'content': system},
                                              {'role': 'user', 'content': json.dumps(payload, ensure_ascii=False)}],
-                                            tokenize=False, add_generation_prompt=True)
+                                            add_generation_prompt=True)
             if len(tok.encode(prompt, add_special_tokens=False)) + config['max_tokens'][stage] > 8192:
                 raise RuntimeError('context_limit; no truncation permitted')
             prompts.append(prompt)

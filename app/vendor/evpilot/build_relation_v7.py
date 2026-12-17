@@ -66,7 +66,7 @@ def main():
                      'Single quote list; source positions derived programmatically.',
                      'Bounded leading-article normalization retains raw strings and spans.',
                      'Occupational work-at explicitly counts as employment; role directions spelled out.'],
-          'models':['qwen14b','qwen7b','llama8b'],
+          'models':['qwen3-14b','qwen3-8b','llama8b'],
           'stop_rule':'No edits to frozen expectations or scoring after results; no training. Full70 conditional on split gates.'}
     (dest/'plan.json').write_text(json.dumps(plan,indent=2))
     paths=list(dest.glob('*'))+[Path(x) for x in ['evpilot/relation_kernel_v7.py','evpilot/build_relation_v7.py','evpilot/report_relation_v7.py',

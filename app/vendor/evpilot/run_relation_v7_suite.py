@@ -6,8 +6,8 @@ import sys
 import time
 from pathlib import Path
 
-MODELS = [('qwen14b', '/path/to/models/Qwen2.5-14B-Instruct', 2),
-          ('qwen7b', '/path/to/models/Qwen2.5-7B-Instruct', 1),
+MODELS = [('qwen3-14b', '/path/to/models/Qwen3-14B', 2),
+          ('qwen3-8b', '/path/to/models/Qwen3-8B', 1),
           ('llama8b', '/path/to/models/Meta-Llama-3-8B-Instruct', 1)]
 
 

@@ -1,6 +1,13 @@
 import hashlib,json,re,unicodedata
 from pathlib import Path
 
+
+def render_chat(tokenizer, messages, *, add_generation_prompt):
+    template = getattr(tokenizer, 'chat_template', '') or ''
+    options = {'enable_thinking': False} if 'enable_thinking' in template else {}
+    return tokenizer.apply_chat_template(messages, tokenize=False,
+                                         add_generation_prompt=add_generation_prompt, **options)
+
 def digest(value):
     if not isinstance(value,bytes): value=json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()
     return hashlib.sha256(value).hexdigest()

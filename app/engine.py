@@ -7,7 +7,7 @@ import time
 import urllib.request
 import uuid
 from pathlib import Path
-from inference import configuration as inference_configuration, router as inference_router, estimate_work
+from inference import configuration as inference_configuration, router as inference_router, estimate_work, json_chat_options
 from grounding import REPAIR_SYSTEM, source_payload, materialize_all, expand_local_context, revision_schema, apply_revision, cited_evidence
 
 ROOT = Path(__file__).parent
@@ -85,7 +85,8 @@ def live(row, mode, cache_get, cache_put, event):
                 'messages': [{'role': 'system', 'content': system},
                              {'role': 'user', 'content': json.dumps(value)}],
                 'response_format': {'type': 'json_schema', 'json_schema':
-                                    {'name': stage, 'strict': True, 'schema': schema}}}
+                                    {'name': stage, 'strict': True, 'schema': schema}},
+                **json_chat_options(model)}
         headers = {'Content-Type': 'application/json'}
         if os.environ.get('EV_MODEL_KEY'):
             headers['Authorization'] = 'Bearer ' + os.environ['EV_MODEL_KEY']

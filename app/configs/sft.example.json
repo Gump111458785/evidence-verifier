@@ -1,5 +1,5 @@
 {
-  "model": "/path/to/existing/Qwen2.5-3B-Instruct",
+  "model": "/path/to/existing/Qwen3-4B",
   "max_length": 2048,
   "micro_batch": 1,
   "gradient_accumulation": 8,

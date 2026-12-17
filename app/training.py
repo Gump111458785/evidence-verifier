@@ -5,6 +5,7 @@ import importlib.util
 import json
 from pathlib import Path
 from engine import digest
+from evpilot.common import render_chat
 
 
 def sha(path):
@@ -100,8 +101,8 @@ def preflight(config, data_path, gate_path):
 
 
 def encode(row, tokenizer, max_length):
-    prefix = tokenizer.apply_chat_template(row['messages'][:2], tokenize=False, add_generation_prompt=True)
-    full = tokenizer.apply_chat_template(row['messages'], tokenize=False, add_generation_prompt=False)
+    prefix = render_chat(tokenizer, row['messages'][:2], add_generation_prompt=True)
+    full = render_chat(tokenizer, row['messages'], add_generation_prompt=False)
     if not full.startswith(prefix):
         raise ValueError('Chat template prefix does not align with the supervised response')
     tokenized = tokenizer(full, add_special_tokens=False, return_offsets_mapping=True)
