@@ -99,25 +99,41 @@
   <script src="/trisight.js"></script>
   <script>
     (async () => {
-      const user = await TS.me();
-      TS.bar('home', user);
+      const startBtn = document.getElementById('home-start');
       const guestBtn = document.getElementById('home-guest');
-      if (user) {
-        const startBtn = document.getElementById('home-start');
-        startBtn.href = '/assist.html';
-        if (user.guest) {
-          startBtn.textContent = '继续游客审阅（剩 ' + Number(user.guest_remaining ?? 0) + ' 次）';
-        }
-        if (guestBtn) guestBtn.hidden = true;
-        const webBtn = document.getElementById('channel-web');
-        if (webBtn) { webBtn.href = '/assist.html'; webBtn.textContent = '开始审阅'; }
-      } else if (guestBtn) {
+      const webBtn = document.getElementById('channel-web');
+      if (guestBtn) {
         guestBtn.addEventListener('click', () => {
           TS.guestLogin('/assist.html', guestBtn).catch((err) => {
             TS.danmaku(err.message || '游客登录失败', 'error', 3000);
           });
         });
       }
+      async function syncHomeAuth() {
+        if (guestBtn) {
+          guestBtn.disabled = false;
+          guestBtn.textContent = guestBtn.dataset.idleText || '游客登录（体验 5 次）';
+        }
+        const user = await TS.me();
+        TS.bar('home', user);
+        if (user) {
+          startBtn.href = '/assist.html';
+          startBtn.textContent = user.guest
+            ? '继续游客审阅（剩 ' + Number(user.guest_remaining ?? 0) + ' 次）'
+            : '开始审阅';
+          if (guestBtn) guestBtn.hidden = true;
+          if (webBtn) { webBtn.href = '/assist.html'; webBtn.textContent = '开始审阅'; }
+        } else {
+          startBtn.href = '/login.html?next=%2Fassist.html';
+          startBtn.textContent = '开始审阅';
+          if (guestBtn) guestBtn.hidden = false;
+          if (webBtn) { webBtn.href = '/login.html?next=%2Fassist.html'; webBtn.textContent = '登录 / 游客体验'; }
+        }
+      }
+      window.addEventListener('pageshow', (ev) => {
+        if (ev.persisted) syncHomeAuth();
+      });
+      await syncHomeAuth();
       const proof = document.getElementById('proof');
       const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (still) { proof.classList.remove('pre'); return; }

@@ -125,6 +125,10 @@
             sessionStorage.setItem(USER_CACHE_KEY, JSON.stringify(data.user));
           }
         } catch (_) {}
+        window.addEventListener('pagehide', () => {
+          btn.disabled = false;
+          if (text) text.textContent = prev || '游客登录（免费体验 5 次）';
+        }, { once: true });
         window.location.replace(safeNextPath());
       } catch (err) {
         showError(err.message || '游客登录失败，请稍后重试。');
@@ -173,6 +177,10 @@
             sessionStorage.setItem(USER_CACHE_KEY, JSON.stringify(data.user));
           }
         } catch (_) {}
+        window.addEventListener('pagehide', () => {
+          btn.disabled = false;
+          if (text) text.textContent = prev || '游客登录（免费体验 5 次）';
+        }, { once: true });
         window.location.replace(safeNextPath());
       } catch (err) {
         showError(err.message || '登录请求失败，请稍后重试。');
@@ -187,6 +195,18 @@
     bindPasswordToggle();
     bindLoginForm();
     bindGuestLogin();
+    checkExistingSession();
+  });
+  window.addEventListener('pageshow', (ev) => {
+    if (!ev.persisted) return;
+    const guestBtn = document.getElementById('guest-login');
+    const guestText = document.getElementById('guest-login-text');
+    const submitBtn = document.getElementById('login-submit');
+    const submitText = document.getElementById('login-submit-text');
+    if (guestBtn) guestBtn.disabled = false;
+    if (guestText) guestText.textContent = '游客登录（免费体验 5 次）';
+    if (submitBtn) submitBtn.disabled = false;
+    if (submitText) submitText.textContent = '登录';
     checkExistingSession();
   });
 })();

@@ -52,8 +52,15 @@
   }
 
   async function guestLogin(next = '/assist.html', btn = null) {
-    const prev = btn ? btn.textContent : '';
-    if (btn) { btn.disabled = true; btn.textContent = '正在进入游客模式…'; }
+    const prev = btn ? (btn.dataset.idleText || btn.textContent) : '';
+    if (btn) {
+      btn.dataset.idleText = prev;
+      btn.disabled = true;
+      btn.textContent = '正在进入游客模式…';
+    }
+    const restoreBtn = () => {
+      if (btn) { btn.disabled = false; btn.textContent = prev || '游客登录'; }
+    };
     try {
       const data = await api('/api/auth/guest', { method: 'POST', body: {} });
       if (!data || !data.authenticated) throw new Error((data && data.error) || '游客登录失败');
@@ -61,10 +68,11 @@
         if (data.session_token) sessionStorage.setItem(TOKEN_KEY, data.session_token);
         if (data.user) sessionStorage.setItem('ev_user_cache', JSON.stringify(data.user));
       } catch (_) {}
+      window.addEventListener('pagehide', restoreBtn, { once: true });
       location.assign(next || '/assist.html');
       return data.user;
     } catch (err) {
-      if (btn) { btn.disabled = false; btn.textContent = prev || '游客登录'; }
+      restoreBtn();
       throw err;
     }
   }
